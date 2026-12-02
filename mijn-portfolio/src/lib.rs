@@ -248,6 +248,15 @@ pub fn App() -> impl IntoView {
             stack: "Rust, Tauri, Leptos",
             link: "https://github.com/lucasr09/wereldreiziger",
         },
+        ProjectEntry {
+            title: "Dagboek",
+            description: (
+                "Laravel for Rust went into beta on 1 December 2026, and I wanted to try it right away. So I built a small public diary: anyone can read the entries, but only I can write after logging in. Every entry has a title, a text and a mood.\n\nThe backend is Rust with Laravel for Rust and SQLite, the frontend is React with Inertia and Tailwind, and an animated WebGPU landscape runs in the background.\n\nLogging in is rate limited, every form is protected against CSRF, and a policy makes sure only the author can edit or delete an entry.",
+                "Laravel for Rust kwam op 1 december 2026 in beta uit en dat wilde ik meteen uitproberen. Daarom bouwde ik een klein openbaar dagboek: iedereen kan de entries lezen, maar alleen ik kan schrijven na het inloggen. Elke entry heeft een titel, een tekst en een stemming.\n\nDe backend is Rust met Laravel for Rust en SQLite, de frontend is React met Inertia en Tailwind, en op de achtergrond draait een bewegend WebGPU-landschap.\n\nInloggen heeft rate limiting, elk formulier is beschermd tegen CSRF en een policy zorgt ervoor dat alleen de schrijver een entry kan bewerken of verwijderen.",
+            ),
+            stack: "Rust, Laravel for Rust, React, SQLite",
+            link: "https://github.com/lucasr09/laravel-rust-dagboek",
+        },
     ];
 
     let interests = vec![
