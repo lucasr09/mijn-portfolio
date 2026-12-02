@@ -99,6 +99,83 @@ fn Dartboard() -> impl IntoView {
     }
 }
 
+/// Segmentnummers met de klok mee, beginnend bovenaan (zelfde volgorde als
+/// de vakken in `Dartboard`).
+const BOARD_NUMBERS: [u32; 20] = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+
+/// Hoeveel graden het hero-bord met de klok mee gedraaid staat (zie de
+/// `rotate` in styles.scss); nodig om een klik terug te rekenen naar het bord.
+const BOARD_ROTATION_DEG: f64 = 9.0;
+
+/// Score voor een worp op (x, y) in bordcoördinaten (mm, middelpunt 0,0,
+/// y naar beneden): label om te tonen + aantal punten.
+fn score_throw(x: f64, y: f64) -> (String, u32) {
+    let r = x.hypot(y);
+    // Hoek vanaf bovenaan, met de klok mee (y wijst naar beneden).
+    let deg = x.atan2(-y).to_degrees().rem_euclid(360.0);
+    let n = BOARD_NUMBERS[(((deg + 9.0) / 18.0) as usize) % 20];
+    match r {
+        r if r <= 6.35 => ("BULL".into(), 50),
+        r if r <= 15.9 => ("25".into(), 25),
+        r if r <= 99.0 => (n.to_string(), n),
+        r if r <= 107.0 => (format!("T{n}"), 3 * n),
+        r if r <= 162.0 => (n.to_string(), n),
+        r if r <= 170.0 => (format!("D{n}"), 2 * n),
+        _ => ("MIS".into(), 0),
+    }
+}
+
+#[derive(Clone)]
+struct Dart {
+    id: u32,
+    x: f64,
+    y: f64,
+    /// Hoek van de pijl in graden; varieert per worp zodat drie pijlen niet
+    /// exact parallel in het bord steken.
+    angle: f64,
+    label: String,
+}
+
+/// Een steeltip-dart van opzij, langs de x-as met de punt op (0, 0): punt,
+/// barrel met grip-ribbels, shaft en twee zichtbare flights. De pijl wordt
+/// in de view gedraaid en iets ingekort, zodat hij schuin uit het bord steekt.
+#[component]
+fn DartShape(angle: f64) -> impl IntoView {
+    // Silhouet van de hele pijl, voor de schaduw op het bord.
+    const OUTLINE: &str = "M0 0 L8 -1 L12 -3.2 L26 -3.4 L30 -1.4 L40 -1.2 L46 -9 L58 -11 \
+        L58 11 L46 9 L40 1.2 L30 1.4 L26 3.4 L12 3.2 L8 1 Z";
+    let grips = (0..6)
+        .map(|i| {
+            let x = 14.0 + i as f64 * 2.0;
+            view! { <line class="dart-grip" x1=x y1="-3.1" x2=x y2="3.1" /> }
+        })
+        .collect_view();
+
+    view! {
+        <path
+            class="dart-shadow"
+            d=OUTLINE
+            // De schaduw begint bij de punt (daar raakt de pijl het bord) en valt
+            // iets lager en korter dan de pijl zelf.
+            transform=format!("rotate({:.1}) scale(0.8 0.5)", angle + 20.0)
+        />
+        <circle class="dart-hole" r="1.6" />
+        <g transform=format!("rotate({angle:.1}) scale(0.85 1)")>
+            <path class="dart-point" d="M0 0 L8.5 -0.9 L8.5 0.9 Z" />
+            <path
+                class="dart-barrel"
+                d="M8 -1.6 C9.5 -3 11 -3.2 13 -3.3 L25 -3.4 C27.5 -3.3 29 -2.6 30.5 -1.5 L30.5 1.5 C29 2.6 27.5 3.3 25 3.4 L13 3.3 C11 3.2 9.5 3 8 1.6 Z"
+            />
+            {grips}
+            <rect class="dart-shaft" x="30" y="-1.25" width="12" height="2.5" rx="0.6" />
+            <rect class="dart-ring" x="30" y="-1.7" width="1.4" height="3.4" rx="0.4" />
+            <path class="dart-flight-back" d="M40 0 L45.5 8.5 Q52 10.5 58 10.8 L58 0 Z" />
+            <path class="dart-flight-front" d="M40 0 L45.5 -8.5 Q52 -10.5 58 -10.8 L58 0 Z" />
+            <line class="dart-flight-edge" x1="40" y1="0" x2="58" y2="0" />
+        </g>
+    }
+}
+
 struct ProjectEntry {
     title: &'static str,
     description: (&'static str, &'static str),
@@ -414,6 +491,19 @@ pub fn App() -> impl IntoView {
     let logo_clicks = StoredValue::new(0u8);
     let click_seq = StoredValue::new(0u32);
     let popup_seq = StoredValue::new(0u32);
+    let trigger_180 = move || {
+        set_show_180.set(true);
+        popup_seq.update_value(|n| *n = n.wrapping_add(1));
+        let shown = popup_seq.get_value();
+        set_timeout(
+            move || {
+                if popup_seq.get_value() == shown {
+                    set_show_180.set(false);
+                }
+            },
+            Duration::from_millis(1800),
+        );
+    };
     let on_logo_click = move |_| {
         click_seq.update_value(|n| *n = n.wrapping_add(1));
         let seq = click_seq.get_value();
@@ -421,17 +511,7 @@ pub fn App() -> impl IntoView {
 
         if logo_clicks.get_value() >= 3 {
             logo_clicks.set_value(0);
-            set_show_180.set(true);
-            popup_seq.update_value(|n| *n = n.wrapping_add(1));
-            let shown = popup_seq.get_value();
-            set_timeout(
-                move || {
-                    if popup_seq.get_value() == shown {
-                        set_show_180.set(false);
-                    }
-                },
-                Duration::from_millis(1800),
-            );
+            trigger_180();
         } else {
             set_timeout(
                 move || {
@@ -441,6 +521,46 @@ pub fn App() -> impl IntoView {
                 },
                 Duration::from_millis(700),
             );
+        }
+    };
+
+    // Interactief hero-dartbord: een klik gooit een pijl. Na 3 pijlen staat de
+    // beurtscore eronder (180 = ook het logo-label); de 4e klik begint opnieuw.
+    let board_ref = NodeRef::<html::Div>::new();
+    let (darts, set_darts) = signal(Vec::<Dart>::new());
+    let (turn_total, set_turn_total) = signal(None::<u32>);
+    let turn_points = StoredValue::new(0u32);
+    let next_dart_id = StoredValue::new(0u32);
+    let throw_dart = move |ev: leptos::ev::MouseEvent| {
+        let Some(board) = board_ref.get_untracked() else {
+            return;
+        };
+        // Klik -> viewBox-coördinaten (-200..200) van het ongedraaide vlak.
+        let rect = board.get_bounding_client_rect();
+        let x = (ev.client_x() as f64 - rect.left()) / rect.width() * 400.0 - 200.0;
+        let y = (ev.client_y() as f64 - rect.top()) / rect.height() * 400.0 - 200.0;
+        // Terugdraaien naar het bord zelf, dat op het scherm gedraaid staat.
+        let (sin, cos) = BOARD_ROTATION_DEG.to_radians().sin_cos();
+        let (label, points) = score_throw(x * cos + y * sin, -x * sin + y * cos);
+
+        if darts.with_untracked(|d| d.len() >= 3) {
+            set_darts.set(Vec::new());
+            set_turn_total.set(None);
+            turn_points.set_value(0);
+        }
+        next_dart_id.update_value(|n| *n += 1);
+        let id = next_dart_id.get_value();
+        turn_points.update_value(|t| *t += points);
+        // Vaste maar per pijl verschillende hoek tussen ongeveer -48 en -32 graden.
+        let angle = -40.0 + ((id * 37) % 17) as f64 - 8.0;
+        set_darts.update(|d| d.push(Dart { id, x, y, angle, label }));
+
+        if darts.with_untracked(|d| d.len() == 3) {
+            let total = turn_points.get_value();
+            set_turn_total.set(Some(total));
+            if total == 180 {
+                trigger_180();
+            }
         }
     };
 
@@ -535,8 +655,49 @@ pub fn App() -> impl IntoView {
                             </svg>
                             {move || t(lang.get(), "Junior Developer at DartCounter, Gelderland", "Junior Developer bij DartCounter, Gelderland")}
                         </p>
-                        <div class="hero-board">
+                        <div
+                            class="hero-board"
+                            node_ref=board_ref
+                            title=move || t(lang.get(), "Throw a dart!", "Gooi een pijl!")
+                            on:click=throw_dart
+                        >
                             <Dartboard />
+                            <svg class="dart-layer" viewBox="-200 -200 400 400" aria-hidden="true">
+                                <defs>
+                                    // Cilinder-glans: donker aan de randen, licht net boven het midden.
+                                    <linearGradient id="dart-metal" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0" stop-color="#4a5058" />
+                                        <stop offset="0.3" stop-color="#eef1f4" />
+                                        <stop offset="0.55" stop-color="#a3aab3" />
+                                        <stop offset="1" stop-color="#363a40" />
+                                    </linearGradient>
+                                    <linearGradient id="dart-steel" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0" stop-color="#8c939b" />
+                                        <stop offset="0.4" stop-color="#f4f6f8" />
+                                        <stop offset="1" stop-color="#6b7179" />
+                                    </linearGradient>
+                                    <filter id="dart-blur" x="-20%" y="-20%" width="140%" height="140%">
+                                        <feGaussianBlur stdDeviation="1.4" />
+                                    </filter>
+                                </defs>
+                                <For
+                                    each=move || darts.get()
+                                    key=|d| d.id
+                                    children=|d| view! {
+                                        <g transform=format!("translate({:.1} {:.1})", d.x, d.y)>
+                                            <g class="dart">
+                                                <DartShape angle=d.angle />
+                                            </g>
+                                            <text class="dart-score" x="10" y="20">{d.label}</text>
+                                        </g>
+                                    }
+                                />
+                                {move || turn_total.get().map(|total| view! {
+                                    <text class="dart-total" x="0" y="-30" text-anchor="middle">
+                                        {if total == 180 { "180!".to_string() } else { total.to_string() }}
+                                    </text>
+                                })}
+                            </svg>
                         </div>
                     </div>
                 </section>
@@ -576,8 +737,8 @@ pub fn App() -> impl IntoView {
                             <p class="about-education">
                                 {move || t(
                                     lang.get(),
-                                    "In 2026 I graduated in Software Development (MBO level 4) from Astrum College in Velp, and from November I will be working full-time as a Junior Developer at DartCounter.",
-                                    "In 2026 heb ik de mbo 4-opleiding Software Development afgerond aan het Astrum College in Velp. Vanaf november werk ik fulltime als Junior Developer bij DartCounter.",
+                                    "In 2026 I graduated in Software Development (MBO level 4) from Astrum College in Velp, and since November I have been working full-time as a Junior Developer at DartCounter.",
+                                    "In 2026 heb ik de mbo 4-opleiding Software Development afgerond aan het Astrum College in Velp. Sinds november werk ik fulltime als Junior Developer bij DartCounter.",
                                 )}
                             </p>
                         </div>

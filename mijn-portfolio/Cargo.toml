@@ -11,6 +11,9 @@ console_log = "1"
 log = "0.4"
 console_error_panic_hook = "0.1"
 leptos-use = { version = "0.19.0", default-features = false, features = ["use_intersection_observer", "use_window_scroll", "use_color_mode"] }
+# DomRect: positie van het hero-dartbord op het scherm, om klikken om te
+# rekenen naar een plek op het bord.
+web-sys = { version = "0.3", features = ["DomRect"] }
 
 # utils
 # strum = { version = "0.25", features = ["derive", "strum_macros"] }

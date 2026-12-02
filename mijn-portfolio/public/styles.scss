@@ -477,20 +477,120 @@ body:has(> .site-shell) #app-loading {
     width: 440px;
     height: 440px;
     margin-top: -220px;
-    pointer-events: none;
     z-index: 0;
+    cursor: crosshair;
+    -webkit-tap-highlight-color: transparent;
 
+    // Draaiing moet gelijk blijven aan BOARD_ROTATION_DEG in lib.rs.
     .dartboard {
       width: 100%;
       height: 100%;
       opacity: 0.13;
       rotate: 9deg;
+      transition: opacity 0.3s var(--ease-out-3);
+    }
+
+    &:hover .dartboard {
+      opacity: 0.2;
     }
   }
 
+  // Pijlen in een eigen laag, zodat ze niet mee-vervagen met het bord.
+  .dart-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .dart {
+    animation: dart-in 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+
+  .dart-shadow {
+    fill: #000;
+    opacity: 0.22;
+    filter: url(#dart-blur);
+  }
+
+  .dart-hole {
+    fill: #000;
+    opacity: 0.45;
+  }
+
+  .dart-point {
+    fill: url(#dart-steel);
+  }
+
+  .dart-barrel {
+    fill: url(#dart-metal);
+    stroke: #2b2f36;
+    stroke-width: 0.35;
+  }
+
+  .dart-grip {
+    stroke: #2b2f36;
+    stroke-width: 0.45;
+    opacity: 0.55;
+  }
+
+  .dart-shaft {
+    fill: #23262b;
+  }
+
+  .dart-ring {
+    fill: url(#dart-steel);
+  }
+
+  // Bovenste flight vangt het licht, de onderste ligt in de schaduw.
+  .dart-flight-front {
+    fill: $accent;
+  }
+
+  .dart-flight-back {
+    fill: color-mix(in srgb, var(--accent) 70%, black);
+  }
+
+  .dart-flight-edge {
+    stroke: color-mix(in srgb, var(--accent) 55%, black);
+    stroke-width: 0.8;
+  }
+
+  .dart-score,
+  .dart-total {
+    font-family: $font-display;
+    font-weight: 700;
+    fill: $text;
+    stroke: $bg;
+    stroke-width: 4;
+    paint-order: stroke;
+  }
+
+  .dart-score {
+    font-size: 17px;
+    animation: dart-score-in 0.35s 0.2s var(--ease-out-3) both;
+  }
+
+  .dart-total {
+    font-size: 26px;
+    fill: $accent-2;
+    animation: dart-score-in 0.4s 0.3s var(--ease-out-3) both;
+  }
+
+  // De tekst en knoppen liggen boven het bord; laat klikken erdoorheen
+  // vallen zodat je ook "onder" de tekst kunt gooien. Links en knoppen
+  // blijven gewoon klikbaar.
   .hero-card > :not(.hero-board) {
     position: relative;
     z-index: 1;
+    pointer-events: none;
+  }
+
+  .hero-card a,
+  .hero-card button {
+    pointer-events: auto;
   }
 
   h1 {
@@ -524,6 +624,31 @@ body:has(> .site-shell) #app-loading {
       flex-shrink: 0;
       color: $accent;
     }
+  }
+}
+
+@keyframes dart-in {
+  from {
+    opacity: 0;
+    transform: translate(28px, -24px) scale(1.9);
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dart-score-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
